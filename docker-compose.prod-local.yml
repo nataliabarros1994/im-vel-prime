@@ -1,0 +1,71 @@
+version: "3.9"
+
+name: imovelprime-prod-local
+
+# Variante "prod-local": testa as imagens de produção numa máquina de dev,
+# sem proxy nem HTTPS. Containers e volumes com sufixo _prod para não
+# conflitar com o stack de desenvolvimento (docker-compose.yml).
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: imovelprime_db_prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: imovelprime
+      POSTGRES_PASSWORD: imovelprime
+      POSTGRES_DB: imovelprime
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U imovelprime -d imovelprime"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  backend:
+    build:
+      context: ./backend
+    container_name: imovelprime_backend_prod
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://imovelprime:imovelprime@db:5432/imovelprime?schema=public
+      PORT: 4000
+      JWT_SECRET: local-prod-test-secret-not-for-production-use
+      JWT_EXPIRES_IN: 7d
+      CORS_ORIGIN: http://localhost:8088
+      PUBLIC_URL: http://localhost:8088
+      SITE_URL: http://localhost:8088
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads_prod:/app/uploads
+    networks: [internal]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+        VITE_COMPANY_NAME: ImóvelPrime Negócios Imobiliários
+        VITE_COMPANY_PHONE: "(00) 00000-0000"
+        VITE_COMPANY_WHATSAPP: "5500000000000"
+        VITE_COMPANY_EMAIL: contato@imovelprime.com.br
+    container_name: imovelprime_frontend_prod
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8088:80"
+    networks: [internal]
+
+volumes:
+  pgdata_prod:
+  uploads_prod:
+
+networks:
+  internal:

@@ -1,0 +1,25 @@
+version: "3.9"
+
+name: imovelprime-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: imovelprime_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: imovelprime
+      POSTGRES_PASSWORD: imovelprime
+      POSTGRES_DB: imovelprime
+    ports:
+      - "5544:5432"
+    volumes:
+      - imovelprime_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U imovelprime -d imovelprime"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  imovelprime_pgdata:

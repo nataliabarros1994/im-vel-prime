@@ -1,0 +1,16 @@
+# Config inicial usado APENAS para emitir o certificado pela primeira vez.
+# Após emitir o cert, troque para default.conf.template.
+server {
+  listen 80;
+  listen [::]:80;
+  server_name ${DOMAIN} www.${DOMAIN};
+
+  location /.well-known/acme-challenge/ {
+    root /var/www/certbot;
+  }
+
+  location / {
+    return 200 'OK - aguardando certificado';
+    add_header Content-Type text/plain;
+  }
+}

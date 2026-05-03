@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  AGENT
+  CLIENT
+}
+
+enum PropertyType {
+  APARTMENT
+  HOUSE
+  LAND
+  PENTHOUSE
+  COMMERCIAL
+  RURAL
+}
+
+enum Purpose {
+  SALE
+  RENT
+}
+
+enum PropertyStatus {
+  ACTIVE
+  INACTIVE
+  SOLD
+  RENTED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  CONVERTED
+  LOST
+}
+
+enum VisitStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(CLIENT)
+  phone     String?
+  avatar    String?
+  createdAt DateTime @default(now())
+
+  agent      Agent?
+  favorites  Favorite[]
+  visits     Visit[]
+  properties Property[] @relation("PropertyCreator")
+  blogPosts  BlogPost[]
+}
+
+model Property {
+  id              String         @id @default(cuid())
+  title           String
+  description     String         @db.Text
+  type            PropertyType
+  purpose         Purpose
+  price           Decimal        @db.Decimal(12, 2)
+  area            Float
+  usableArea      Float?
+  bedrooms        Int            @default(0)
+  suites          Int            @default(0)
+  bathrooms       Int            @default(0)
+  parking         Int            @default(0)
+  floor           Int?
+  furnished       Boolean        @default(false)
+  petsAllowed     Boolean        @default(false)
+  address         String
+  city            String
+  neighborhood    String
+  zipcode         String
+  latitude        Float?
+  longitude       Float?
+  condominiumFee  Decimal?       @db.Decimal(10, 2)
+  iptu            Decimal?       @db.Decimal(10, 2)
+  status          PropertyStatus @default(ACTIVE)
+  featured        Boolean        @default(false)
+  creatorId       String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  creator   User?             @relation("PropertyCreator", fields: [creatorId], references: [id])
+  images    PropertyImage[]
+  features  PropertyFeature[]
+  favorites Favorite[]
+  leads     Lead[]
+  visits    Visit[]
+
+  @@index([city, neighborhood])
+  @@index([type, purpose])
+  @@index([status, featured])
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  propertyId String
+  url        String
+  order      Int      @default(0)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model PropertyFeature {
+  id         String   @id @default(cuid())
+  propertyId String
+  feature    String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String
+  propertyId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, propertyId])
+}
+
+model Lead {
+  id         String     @id @default(cuid())
+  name       String
+  email      String
+  phone      String
+  propertyId String?
+  message    String?    @db.Text
+  status     LeadStatus @default(NEW)
+  createdAt  DateTime   @default(now())
+
+  property Property? @relation(fields: [propertyId], references: [id])
+}
+
+model Visit {
+  id         String      @id @default(cuid())
+  userId     String?
+  propertyId String
+  agentId    String?
+  date       DateTime
+  time       String
+  status     VisitStatus @default(PENDING)
+  notes      String?     @db.Text
+  createdAt  DateTime    @default(now())
+
+  user     User?    @relation(fields: [userId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  agent    Agent?   @relation(fields: [agentId], references: [id])
+}
+
+model Agent {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  bio       String?  @db.Text
+  specialty String?
+  photo     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  visits Visit[]
+}
+
+model BlogPost {
+  id        String   @id @default(cuid())
+  title     String
+  slug      String   @unique
+  content   String   @db.Text
+  excerpt   String   @db.Text
+  category  String
+  image     String?
+  authorId  String?
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  author User? @relation(fields: [authorId], references: [id])
+}
+
+model Newsletter {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
